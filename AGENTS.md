@@ -17,7 +17,7 @@ A **Vite** vanilla JS project. Each time-display card is a separate ES module in
 ### File Structure
 
 ```
-index.html              — Shell: PicoCSS CDN, header controls, empty <main>, Cloudflare beacon
+index.html              — Shell: femto CDN, header controls, empty <main>, Cloudflare beacon
 package.json            — Dependencies and npm scripts
 public/
   robots.txt
@@ -48,7 +48,7 @@ Note: the former `src/cards/earth.js` now lives at `src/cards/lib/earth.js`.
 
 ### Dependencies
 
-- **PicoCSS 2.x** — classless CSS framework (CDN link in `index.html`)
+- **femto 3.0.0-alpha.1** — semantic CSS framework, a fork of Pico CSS (CDN link in `index.html`)
 - **temporal-polyfill** — Temporal API polyfill (npm package, imported in `main.js`)
 - **Vite** — dev server and bundler (dev dependency)
 - **Cloudflare Insights** — analytics beacon (CDN script in `index.html`)
@@ -114,7 +114,7 @@ Shared helpers live in `src/cards/lib/`, which the registry glob excludes:
 
 1. **Orrery / Solar System Chart** (`src/cards/orrery.js`) — CSS-based circular visualization with 8 planets, Sun, Earth, and Moon. Planets positioned using CSS `rotate()`/`translateX()` transforms from real orbital periods. Planet data is a module-level constant. Moon phase tracking uses a 29.5305-day lunar cycle with 8 emoji phases. Earth's globe emoji rotates by UTC hour.
 
-2. **Gregorian Calendar** (`src/cards/gregorian.js`) — Toggleable month/year calendar view. Clicking the header switches between a single-month view (short weekday headers, wider spacing) and a full 12-month year grid (narrow weekday headers, 3-column CSS Grid layout with responsive breakpoints). Uses semantic Pico CSS elements (`<mark>` for today, `<time>` for each day, `<abbr>` for weekday headers, `<section>` per month in year view). Weekday ordering is locale-aware via `Intl.Locale.getWeekInfo()`. Both views update every frame; the year view rebuilds only on year change, swaps `<mark>` for day/month changes. The month view rebuilds on month transitions and swaps `<mark>` for day changes. The grid spans its full column via `meta.fullWidth: true` (replacing the former hardcoded `#localDate` CSS rule).
+2. **Gregorian Calendar** (`src/cards/gregorian.js`) — Toggleable month/year calendar view. Clicking the header switches between a single-month view (short weekday headers, wider spacing) and a full 12-month year grid (narrow weekday headers, 3-column CSS Grid layout with responsive breakpoints). Uses semantic femto elements (`<mark>` for today, `<time>` for each day, `<abbr>` for weekday headers, `<section>` per month in year view). Weekday ordering is locale-aware via `Intl.Locale.getWeekInfo()`. Both views update every frame; the year view rebuilds only on year change, swaps `<mark>` for day/month changes. The month view rebuilds on month transitions and swaps `<mark>` for day changes. The grid spans its full column via `meta.fullWidth: true` (replacing the former hardcoded `#localDate` CSS rule).
 
 3. **Time Displays** (`src/cards/utc.js`, `src/cards/beat.js`) — UTC and Swatch Internet Time (.beat time, BMT = UTC+1, 1000 beats/day). Local time is displayed within the grey line card.
 

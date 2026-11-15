@@ -49,11 +49,11 @@
 /* --- Weekend columns (locale-aware via Intl weekInfo.weekend) --- */
 #localDate th.weekend abbr,
 #localDate td.weekend time {
-  color: var(--pico-primary);
+  color: var(--femto-primary);
 }
 
 #localDate td.weekend {
-  background: color-mix(in srgb, var(--pico-primary) 6%, transparent);
+  background: color-mix(in srgb, var(--femto-primary) 6%, transparent);
 }
 
 /* --- Today highlight --- */
