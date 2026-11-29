@@ -48,7 +48,7 @@ Note: the former `src/cards/earth.js` now lives at `src/cards/lib/earth.js`.
 
 ### Dependencies
 
-- **femto 3.0.0-alpha.1** — semantic CSS framework, a fork of Pico CSS (CDN link in `index.html`)
+- **femto 3.0.0-beta.1** — semantic CSS framework, a fork of Pico CSS (CDN link in `index.html`)
 - **temporal-polyfill** — Temporal API polyfill (npm package, imported in `main.js`)
 - **Vite** — dev server and bundler (dev dependency)
 - **Cloudflare Insights** — analytics beacon (CDN script in `index.html`)
