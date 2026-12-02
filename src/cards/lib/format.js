@@ -5,6 +5,9 @@
 /** Full date in the locale's own calendar. */
 export const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'full' });
 
+/** Gregorian year alone, even where the locale's default calendar is another. */
+export const gregorianYear = new Intl.DateTimeFormat(undefined, { year: 'numeric', calendar: 'gregory' });
+
 /** Wall clock in the system time zone, with the zone's name. */
 export const localClock = new Intl.DateTimeFormat(undefined, { timeStyle: 'long' });
 

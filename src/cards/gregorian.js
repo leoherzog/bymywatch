@@ -1,5 +1,5 @@
 import './gregorian.css';
-import { integer } from './lib/format.js';
+import { integer, gregorianYear } from './lib/format.js';
 
 const meta = { id: 'localDate', title: 'Gregorian Calendar', category: 'calendars', wikipedia: 'https://en.wikipedia.org/wiki/Gregorian_calendar', order: 30, fullWidth: true };
 
@@ -11,9 +11,8 @@ const FIRST_DAY = weekInfo?.firstDay ?? 7;
 const WEEKEND = new Set(weekInfo?.weekend ?? [6, 7]); // dayOfWeek values (1=Mon..7=Sun)
 
 // Gregorian is forced so a locale whose default calendar differs (e.g. Persian)
-// still labels this grid with Gregorian months and years.
+// still labels this grid with Gregorian months.
 const monthName = new Intl.DateTimeFormat(undefined, { month: 'long', calendar: 'gregory' });
-const yearName = new Intl.DateTimeFormat(undefined, { year: 'numeric', calendar: 'gregory' });
 
 // Map a column index (0 = first day of the locale's week) to a Temporal dayOfWeek.
 const dowForColumn = (col) => ((FIRST_DAY - 1 + col) % 7) + 1;
@@ -205,7 +204,7 @@ function update({ zonedNow }) {
   if (lastDate?.equals(today)) return;
   const sameYear = lastDate?.year === today.year;
   const sameMonth = sameYear && lastDate.month === today.month;
-  const year = yearName.format(today);
+  const year = gregorianYear.format(today);
 
   // --- Month view ---
   monthNameEl.textContent = monthName.format(today);
