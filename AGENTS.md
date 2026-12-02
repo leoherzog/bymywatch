@@ -4,7 +4,11 @@ This file provides guidance to Claude Code, OpenAI Codex, Gemini, etc when worki
 
 ## Important: No `Date` Objects
 
-This project exists to learn and exercise the **Temporal API**. Never use `Date`, `Date.now()`, or any legacy date/time APIs. All date and time operations must go through `Temporal` (via the `temporal-polyfill` package). The `timeState` object passed to every card already provides `Temporal.Instant`, `Temporal.ZonedDateTime`, and derived values — use those.
+This project exists to learn and exercise the **Temporal API**. Never use `Date`, `Date.now()`, or any legacy date/time APIs. All date and time operations must go through the global `Temporal`, which is the browser's own where it exists and `temporal-polyfill` elsewhere. The `timeState` object passed to every card already provides `Temporal.Instant`, `Temporal.ZonedDateTime`, and derived values — use those.
+
+## Formatting
+
+Every displayed date, time, and number goes through a cached `Intl` formatter in the browser's locale, never a hand-built string or a fixed locale like `en-US`. Shared formatters live in `src/cards/lib/format.js`; add one there rather than calling `toLocaleString`. `Intl.DateTimeFormat` throws on a `ZonedDateTime`, so format its `Instant` or a Plain type. A formatter given a non-ISO date must name that date's calendar, or it throws. Cards that show Gregorian fields set `calendar: 'gregory'`, so locales whose default calendar is another (e.g. `fa-IR`) still get Gregorian months.
 
 ## Project Overview
 
@@ -30,6 +34,7 @@ src/
       simpleCard.js     — Factory for the shared header + value + footnote card DOM
       calendarCard.js   — Generator for "today's date in calendar X" cards
       timescaleCard.js  — Generator for "show timescale Y" cards
+      format.js         — Shared Intl formatters for every displayed date, time, and number
       astronomy.js      — Shared julianDate / modifiedJulianDate / gmstHours helpers
       earth.js          — Shared Earth / solar-position utilities (sub-solar longitude, emoji selection)
     orrery.js           — Solar system card (planet data, positioning, moon phase)
@@ -49,7 +54,7 @@ Note: the former `src/cards/earth.js` now lives at `src/cards/lib/earth.js`.
 ### Dependencies
 
 - **femto 3.0.0-beta.1** — semantic CSS framework, a fork of Pico CSS (CDN link in `index.html`)
-- **temporal-polyfill** — Temporal API polyfill (npm package, imported in `main.js`)
+- **temporal-polyfill** — Temporal API polyfill. `main.js` loads the `/full/global` build, which covers the non-Gregorian calendars, only when the browser lacks `Temporal`. It must install before any card module loads, because cards build formatters at load and the polyfill also replaces `Intl.DateTimeFormat`.
 - **Vite** — dev server and bundler (dev dependency)
 - **Cloudflare Insights** — analytics beacon (CDN script in `index.html`)
 
@@ -105,7 +110,8 @@ The mapping lives in the `COLUMNS` constant in `main.js` (each entry is an `anch
 Shared helpers live in `src/cards/lib/`, which the registry glob excludes:
 
 - **`lib/simpleCard.js`** — `simpleCard({ id, title, wikipedia, footnote })` builds the shared `article > [header (+ Wikipedia link), h2, footer]` DOM. Returns `{ article, header, valueEl, footer, setValue }` so callers can augment the result (e.g. `.beat` inserts a `<progress>`). `setValue` short-circuits when the string is unchanged. `footnote` accepts either a plain string or a DOM `Node` (so a footnote can include links / emphasis).
-- **`lib/calendarCard.js`** — `calendarCard({ id, title, calendar, wikipedia, footnote, order, format? })` generates a `{ meta, create, update }` card (category `calendars`) that renders today's date via `zonedNow.withCalendar(calendar)`. `format(zonedNow) => string` overrides rendering for schemes that aren't real Temporal calendar ids (e.g. Holocene). Updates at day granularity.
+- **`lib/calendarCard.js`** — `calendarCard({ id, title, calendar, wikipedia, footnote, order, compute? })` generates a `{ meta, create, update }` card (category `calendars`) that renders today's date via `zonedNow.withCalendar(calendar)` and a full-date formatter in that calendar. `compute(isoDate) => string` overrides rendering for schemes that aren't real Temporal calendar ids (e.g. Holocene, which rewrites the year and era parts from `formatToParts`). Updates at day granularity.
+- **`lib/format.js`** — shared `Intl` formatters: `fullDate`, `localClock`, `utcClock`, `timescaleClock`, `integer`, `secondCount`, and `decimal(digits)`, which truncates rather than rounds.
 - **`lib/timescaleCard.js`** — `timescaleCard({ id, title, wikipedia, footnote, order, granularity?, compute })` generates a `{ meta, create, update }` card (category `timescales`) whose value is `compute(timeState)`. `granularity` is `'second'` (default, reuses the `epochSeconds` dirty-check) or `'frame'` (recompute every tick for sub-second readouts).
 - **`lib/astronomy.js`** — shared `julianDate`, `modifiedJulianDate`, `gmstHours`.
 - **`lib/earth.js`** — the former `src/cards/earth.js` (moved here); shared solar-position utils (sub-solar longitude, emoji selection).
@@ -114,7 +120,7 @@ Shared helpers live in `src/cards/lib/`, which the registry glob excludes:
 
 1. **Orrery / Solar System Chart** (`src/cards/orrery.js`) — CSS-based circular visualization with 8 planets, Sun, Earth, and Moon. Planets positioned using CSS `rotate()`/`translateX()` transforms from real orbital periods. Planet data is a module-level constant. Moon phase tracking uses a 29.5305-day lunar cycle with 8 emoji phases. Earth's globe emoji rotates by UTC hour.
 
-2. **Gregorian Calendar** (`src/cards/gregorian.js`) — Toggleable month/year calendar view. Clicking the header switches between a single-month view (short weekday headers, wider spacing) and a full 12-month year grid (narrow weekday headers, 3-column CSS Grid layout with responsive breakpoints). Uses semantic femto elements (`<mark>` for today, `<time>` for each day, `<abbr>` for weekday headers, `<section>` per month in year view). Weekday ordering is locale-aware via `Intl.Locale.getWeekInfo()`. Both views update every frame; the year view rebuilds only on year change, swaps `<mark>` for day/month changes. The month view rebuilds on month transitions and swaps `<mark>` for day changes. The grid spans its full column via `meta.fullWidth: true` (replacing the former hardcoded `#localDate` CSS rule).
+2. **Gregorian Calendar** (`src/cards/gregorian.js`) — Toggleable month/year calendar view. Clicking the header switches between a single-month view (short weekday headers, wider spacing) and a full 12-month year grid (narrow weekday headers, 3-column CSS Grid layout with responsive breakpoints). Uses semantic femto elements (`<mark>` for today, `<time>` for each day, `<abbr>` for weekday headers, `<section>` per month in year view). Weekday ordering is locale-aware via `Intl.Locale.getWeekInfo()`. Both views share `fillMonth()`. The year view rebuilds only on year change and the month view on month change; otherwise `moveMark()` moves `<mark>` to the `<time>` whose `datetime` matches today, since day numbers are locale digits and can't be parsed back. The grid spans its full column via `meta.fullWidth: true` (replacing the former hardcoded `#localDate` CSS rule).
 
 3. **Time Displays** (`src/cards/utc.js`, `src/cards/beat.js`) — UTC and Swatch Internet Time (.beat time, BMT = UTC+1, 1000 beats/day). Local time is displayed within the grey line card.
 

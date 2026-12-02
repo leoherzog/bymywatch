@@ -1,8 +1,17 @@
 import { calendarCard } from './lib/calendarCard.js';
+import { decimal } from './lib/format.js';
 
 // "Today's date in calendar X" cards. Each entry maps directly to a
 // calendarCard config; the Holocene scheme isn't a real calendar id, so it
 // supplies a `compute` override built from the Gregorian/ISO date.
+
+// Gregorian is forced so a locale whose default calendar differs still gets
+// Gregorian months under the Holocene year.
+const holoceneParts = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', era: 'short', calendar: 'gregory',
+});
+const holoceneYear = decimal(0);
+
 const configs = [
   { id: 'hebrew', title: 'Hebrew Calendar', calendar: 'hebrew', wikipedia: 'https://en.wikipedia.org/wiki/Hebrew_calendar', footnote: 'Lunisolar — a leap month is added in 7 of every 19 years.', order: 100 },
   { id: 'islamic', title: 'Islamic (Hijri) Calendar', calendar: 'islamic-umalqura', wikipedia: 'https://en.wikipedia.org/wiki/Islamic_calendar', footnote: 'Purely lunar. Its year is ~11 days shorter than the solar one.', order: 110 },
@@ -19,12 +28,14 @@ const configs = [
     wikipedia: 'https://en.wikipedia.org/wiki/Holocene_calendar',
     footnote: 'Adds 10,000 years to the Gregorian year, near civilization’s dawn.',
     order: 190,
-    compute: (z) => {
-      const d = z.toPlainDate();
-      const weekday = d.toLocaleString(undefined, { weekday: 'long' });
-      const month = d.toLocaleString(undefined, { month: 'long' });
-      return `${weekday}, ${month} ${d.day}, ${d.year + 10000} HE`;
-    },
+    // Swap the Gregorian year and era for the Holocene ones, keeping the locale's word order.
+    compute: (d) => holoceneParts.formatToParts(d)
+      .map(({ type, value }) => {
+        if (type === 'year') return holoceneYear.format(d.year + 10000);
+        if (type === 'era') return 'HE';
+        return value;
+      })
+      .join(''),
   },
 ];
 

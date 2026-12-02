@@ -1,7 +1,9 @@
-import { Temporal } from 'temporal-polyfill';
 import './style.css';
 
-import { cards } from './cards/index.js';
+// The polyfill also swaps in a Temporal-aware Intl.DateTimeFormat, and card
+// modules build formatters at load, so it must install before they import.
+if (!globalThis.Temporal) await import('temporal-polyfill/full/global');
+const { cards } = await import('./cards/index.js');
 
 // --- Time state ---
 const localTimeZone = Temporal.Now.timeZoneId();
@@ -98,7 +100,7 @@ function tick(msSincePageLoad) {
 
   if (!manuallySpecified) {
     updateTimeFromNow();
-    timeInput.value = zonedNow.toPlainDateTime().toString().slice(0, 19);
+    timeInput.value = zonedNow.toPlainDateTime().toString({ smallestUnit: 'second' });
   } else {
     const speedValue = timeTravel.value;
     if (speedValue !== '50') {
@@ -114,7 +116,7 @@ function tick(msSincePageLoad) {
       now = now.add({ milliseconds: adjustment });
       deriveZoned();
 
-      timeInput.value = zonedNow.toPlainDateTime().toString().slice(0, 19);
+      timeInput.value = zonedNow.toPlainDateTime().toString({ smallestUnit: 'second' });
     }
   }
 

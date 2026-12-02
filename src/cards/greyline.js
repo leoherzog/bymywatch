@@ -1,11 +1,10 @@
 import './greyline.css';
 import { getSolarDeclination, getSubSolarLongitude, getEarthEmoji, getEmojiCenterLon } from './lib/earth.js';
+import { localClock } from './lib/format.js';
 
 const meta = { id: 'greyLine', title: 'Grey Line', category: 'solar', wikipedia: 'https://en.wikipedia.org/wiki/Grey_line_(radio_propagation)', order: 20 };
 
 const DEG2RAD = Math.PI / 180;
-
-const TIME_FORMAT = { hour: 'numeric', minute: 'numeric', second: 'numeric', timeZoneName: 'short' };
 
 let earthEl, shadowPath, shadowGroup, timeEl;
 let userEmoji, userCenterLon;
@@ -69,7 +68,7 @@ function create() {
   return article;
 }
 
-function update({ zonedNow, utcNow, manuallySpecified, epochSeconds }) {
+function update({ now, zonedNow, utcNow, manuallySpecified, epochSeconds }) {
   // Compute user's local emoji once (approximate longitude from UTC offset)
   if (!userEmoji) {
     const offsetHours = zonedNow.offsetNanoseconds / 3.6e12;
@@ -153,7 +152,7 @@ function update({ zonedNow, utcNow, manuallySpecified, epochSeconds }) {
   shadowPath.setAttribute('d', d);
   shadowGroup.setAttribute('transform', `rotate(${rotateDeg}, 50, 50)`);
 
-  timeEl.textContent = zonedNow.toLocaleString('en-US', TIME_FORMAT);
+  timeEl.textContent = localClock.format(now);
 }
 
 export const cards = [{ meta, create, update }];

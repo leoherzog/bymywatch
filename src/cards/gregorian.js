@@ -1,5 +1,5 @@
-import { Temporal } from 'temporal-polyfill';
 import './gregorian.css';
+import { integer } from './lib/format.js';
 
 const meta = { id: 'localDate', title: 'Gregorian Calendar', category: 'calendars', wikipedia: 'https://en.wikipedia.org/wiki/Gregorian_calendar', order: 30, fullWidth: true };
 
@@ -10,18 +10,26 @@ const weekInfo = locale.getWeekInfo?.() ?? locale.weekInfo;
 const FIRST_DAY = weekInfo?.firstDay ?? 7;
 const WEEKEND = new Set(weekInfo?.weekend ?? [6, 7]); // dayOfWeek values (1=Mon..7=Sun)
 
+// Gregorian is forced so a locale whose default calendar differs (e.g. Persian)
+// still labels this grid with Gregorian months and years.
+const monthName = new Intl.DateTimeFormat(undefined, { month: 'long', calendar: 'gregory' });
+const yearName = new Intl.DateTimeFormat(undefined, { year: 'numeric', calendar: 'gregory' });
+
 // Map a column index (0 = first day of the locale's week) to a Temporal dayOfWeek.
 const dowForColumn = (col) => ((FIRST_DAY - 1 + col) % 7) + 1;
 const isWeekendColumn = (col) => WEEKEND.has(dowForColumn(col));
 
 // Build locale-aware weekday headers starting from the locale's first day.
 // 1970-01-04 is a Sunday (Temporal dayOfWeek 7); offset to reach FIRST_DAY.
+const SUNDAY = Temporal.PlainDate.from('1970-01-04');
+const weekdayName = (weekday) => new Intl.DateTimeFormat(undefined, { weekday });
+const [narrowDay, shortDay, longDay] = ['narrow', 'short', 'long'].map(weekdayName);
 const DAY_ABBRS = Array.from({ length: 7 }, (_, i) => {
-  const date = Temporal.PlainDate.from('1970-01-04').add({ days: (FIRST_DAY % 7) + i });
+  const date = SUNDAY.add({ days: (FIRST_DAY % 7) + i });
   return {
-    narrow: date.toLocaleString(undefined, { weekday: 'narrow' }),
-    short: date.toLocaleString(undefined, { weekday: 'short' }),
-    full: date.toLocaleString(undefined, { weekday: 'long' }),
+    narrow: narrowDay.format(date),
+    short: shortDay.format(date),
+    full: longDay.format(date),
     weekend: isWeekendColumn(i),
   };
 });
@@ -37,7 +45,7 @@ const yearMonthHeadings = [];
 // --- Shared ---
 let footerEl;
 let showFullYear = false;
-let lastYear = 0, lastMonth = 0, lastDay = 0;
+let lastDate = null;
 
 function buildWeekdayHeader(format) {
   const headRow = document.createElement('tr');
@@ -141,173 +149,94 @@ function create() {
   return article;
 }
 
-function buildMonthGrid(year, month, today) {
-  monthTbody.innerHTML = '';
+function emptyCell(col) {
+  const cell = document.createElement('td');
+  if (isWeekendColumn(col)) cell.classList.add('weekend');
+  return cell;
+}
 
-  const firstOfMonth = Temporal.PlainDate.from({ year, month, day: 1 });
-  const daysInMonth = firstOfMonth.daysInMonth;
-  const startDow = (firstOfMonth.dayOfWeek - FIRST_DAY + 7) % 7;
+function markTime(time) {
+  const mark = document.createElement('mark');
+  time.replaceWith(mark);
+  mark.appendChild(time);
+}
+
+// Fill `tbody` with the weeks of the month starting at `firstOfMonth`, marking `today` if it falls there.
+function fillMonth(tbody, firstOfMonth, today) {
+  tbody.replaceChildren();
+  const startCol = (firstOfMonth.dayOfWeek - FIRST_DAY + 7) % 7;
 
   let row = document.createElement('tr');
+  for (let col = 0; col < startCol; col++) row.appendChild(emptyCell(col));
 
-  for (let i = 0; i < startDow; i++) {
-    const cell = document.createElement('td');
-    if (isWeekendColumn(i)) cell.classList.add('weekend');
-    row.appendChild(cell);
-  }
-
-  for (let d = 1; d <= daysInMonth; d++) {
-    const cell = document.createElement('td');
-    if (isWeekendColumn((startDow + d - 1) % 7)) cell.classList.add('weekend');
+  for (let i = 0; i < firstOfMonth.daysInMonth; i++) {
+    const date = firstOfMonth.add({ days: i });
+    const col = (startCol + i) % 7;
+    const cell = emptyCell(col);
     const time = document.createElement('time');
-    time.dateTime = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    time.textContent = d;
-
-    if (d === today) {
-      const mark = document.createElement('mark');
-      mark.appendChild(time);
-      cell.appendChild(mark);
-    } else {
-      cell.appendChild(time);
-    }
-
+    time.dateTime = date.toString();
+    time.textContent = integer.format(date.day);
+    cell.appendChild(time);
+    if (date.equals(today)) markTime(time);
     row.appendChild(cell);
 
-    if ((startDow + d) % 7 === 0) {
-      monthTbody.appendChild(row);
-      if (d < daysInMonth) row = document.createElement('tr');
-    }
-  }
-
-  const remaining = (startDow + daysInMonth) % 7;
-  if (remaining !== 0) {
-    for (let i = remaining; i < 7; i++) {
-      const cell = document.createElement('td');
-      if (isWeekendColumn(i)) cell.classList.add('weekend');
-      row.appendChild(cell);
-    }
-    monthTbody.appendChild(row);
-  }
-}
-
-function buildAllYearGrids(year, todayMonth, todayDay) {
-  for (let m = 1; m <= 12; m++) {
-    const tbody = yearTbodies[m - 1];
-    tbody.innerHTML = '';
-
-    const firstOfMonth = Temporal.PlainDate.from({ year, month: m, day: 1 });
-    const daysInMonth = firstOfMonth.daysInMonth;
-
-    yearMonthHeadings[m - 1].textContent = firstOfMonth.toLocaleString(undefined, { month: 'long' });
-
-    const startDow = (firstOfMonth.dayOfWeek - FIRST_DAY + 7) % 7;
-
-    let row = document.createElement('tr');
-
-    for (let i = 0; i < startDow; i++) {
-      const cell = document.createElement('td');
-      if (isWeekendColumn(i)) cell.classList.add('weekend');
-      row.appendChild(cell);
-    }
-
-    const isCurrentMonth = (m === todayMonth);
-
-    for (let d = 1; d <= daysInMonth; d++) {
-      const cell = document.createElement('td');
-      if (isWeekendColumn((startDow + d - 1) % 7)) cell.classList.add('weekend');
-      const time = document.createElement('time');
-      time.dateTime = `${year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      time.textContent = d;
-
-      if (isCurrentMonth && d === todayDay) {
-        const mark = document.createElement('mark');
-        mark.appendChild(time);
-        cell.appendChild(mark);
-      } else {
-        cell.appendChild(time);
-      }
-
-      row.appendChild(cell);
-
-      if ((startDow + d) % 7 === 0) {
-        tbody.appendChild(row);
-        if (d < daysInMonth) row = document.createElement('tr');
-      }
-    }
-
-    const remaining = (startDow + daysInMonth) % 7;
-    if (remaining !== 0) {
-      for (let i = remaining; i < 7; i++) {
-        const cell = document.createElement('td');
-        if (isWeekendColumn(i)) cell.classList.add('weekend');
-        row.appendChild(cell);
-      }
+    if (col === 6) {
       tbody.appendChild(row);
+      row = document.createElement('tr');
     }
+  }
+
+  if (row.childElementCount) {
+    for (let col = row.childElementCount; col < 7; col++) row.appendChild(emptyCell(col));
+    tbody.appendChild(row);
   }
 }
 
-function swapMark(tbody, newDay) {
-  const oldMark = tbody.querySelector('mark');
-  if (oldMark) {
-    const time = oldMark.firstChild;
-    oldMark.parentNode.replaceChild(time, oldMark);
-  }
-  if (newDay) {
-    const times = tbody.querySelectorAll('time');
-    for (const t of times) {
-      if (Number(t.textContent) === newDay) {
-        const mark = document.createElement('mark');
-        t.parentNode.replaceChild(mark, t);
-        mark.appendChild(t);
-        break;
-      }
-    }
-  }
+// Move the <mark> within `root` to `today`'s cell, if it has one.
+function moveMark(root, today) {
+  const oldMark = root.querySelector('mark');
+  oldMark?.replaceWith(...oldMark.childNodes);
+  const time = root.querySelector(`time[datetime="${today}"]`);
+  if (time) markTime(time);
 }
 
 function update({ zonedNow }) {
-  const year = zonedNow.year;
-  const month = zonedNow.month;
-  const day = zonedNow.day;
+  const today = zonedNow.toPlainDate();
+  if (lastDate?.equals(today)) return;
+  const sameYear = lastDate?.year === today.year;
+  const sameMonth = sameYear && lastDate.month === today.month;
+  const year = yearName.format(today);
 
-  if (year === lastYear && month === lastMonth && day === lastDay) return;
-
-  // --- Update month view ---
-  monthNameEl.textContent = zonedNow.toLocaleString(undefined, { month: 'long' });
+  // --- Month view ---
+  monthNameEl.textContent = monthName.format(today);
   monthYearEl.textContent = year;
-
-  if (year !== lastYear || month !== lastMonth) {
-    buildMonthGrid(year, month, day);
+  if (sameMonth) {
+    moveMark(monthTbody, today);
   } else {
-    swapMark(monthTbody, day);
+    fillMonth(monthTbody, today.with({ day: 1 }), today);
   }
 
-  // --- Update year view ---
-  if (year !== lastYear) {
-    yearHeadingEl.textContent = year;
-    buildAllYearGrids(year, month, day);
+  // --- Year view ---
+  if (sameYear) {
+    moveMark(yearViewEl, today);
   } else {
-    swapMark(yearTbodies[lastMonth - 1], null);
-    swapMark(yearTbodies[month - 1], day);
+    yearHeadingEl.textContent = year;
+    for (let m = 1; m <= 12; m++) {
+      const firstOfMonth = today.with({ month: m, day: 1 });
+      yearMonthHeadings[m - 1].textContent = monthName.format(firstOfMonth);
+      fillMonth(yearTbodies[m - 1], firstOfMonth, today);
+    }
   }
 
   // --- Footer ---
-  const dayOfYear = zonedNow.dayOfYear;
-  const daysInYear = zonedNow.daysInYear;
-  const weekOfYear = zonedNow.weekOfYear;
-
-  footerEl.innerHTML = '';
-  footerEl.append(
+  footerEl.replaceChildren(
     'Day ',
-    Object.assign(document.createElement('strong'), { textContent: dayOfYear }),
-    ` of ${daysInYear} · Week `,
-    Object.assign(document.createElement('strong'), { textContent: weekOfYear }),
+    Object.assign(document.createElement('strong'), { textContent: integer.format(today.dayOfYear) }),
+    ` of ${integer.format(today.daysInYear)} · Week `,
+    Object.assign(document.createElement('strong'), { textContent: integer.format(today.weekOfYear) }),
   );
 
-  lastYear = year;
-  lastMonth = month;
-  lastDay = day;
+  lastDate = today;
 }
 
 export const cards = [{ meta, create, update }];

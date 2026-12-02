@@ -2,9 +2,10 @@ import { simpleCard } from './simpleCard.js';
 
 // Generator for "show today's date in calendar X" cards.
 //
-// `calendar` is a Temporal/CLDR calendar id passed to ZonedDateTime.withCalendar().
-// `compute(zonedNow) => string` optionally overrides the default Temporal-native
-// rendering, for schemes that are NOT real calendar ids (e.g. Holocene).
+// `calendar` is a Temporal/CLDR calendar id. Its card renders the full date
+// through an Intl formatter set to that same calendar.
+// `compute(isoDate) => string` replaces that rendering for schemes that are not
+// real calendar ids (e.g. Holocene), and receives today's ISO PlainDate.
 //
 // Updates at day granularity: a key built from the calendar's own
 // era/year/monthCode/day short-circuits the per-frame work.
@@ -25,6 +26,10 @@ export function calendarCard(config) {
     footnote: config.footnote,
   };
 
+  // The formatter's calendar must match the date's, or Intl throws a RangeError.
+  const formatter = config.calendar
+    && new Intl.DateTimeFormat(undefined, { dateStyle: 'full', calendar: config.calendar });
+
   let card;
   let lastKey;
 
@@ -35,21 +40,12 @@ export function calendarCard(config) {
       return card.article;
     },
     update({ zonedNow }) {
-      // Day-granular key short-circuits before any string formatting.
       const d = (config.calendar ? zonedNow.withCalendar(config.calendar) : zonedNow).toPlainDate();
       // monthCode (not month) so leap months in lunisolar calendars stay distinct.
       const key = `${d.era ?? ''}:${d.year}:${d.monthCode}:${d.day}`;
       if (key === lastKey) return;
       lastKey = key;
-      // Pass the SAME calendar as the date carries: with no calendar option Intl
-      // defaults to the locale's (Gregorian), which conflicts with the date's
-      // calendar and throws "Mismatching Calendars". dateStyle:'full' then renders
-      // the era/year/month/day in that calendar.
-      card.setValue(
-        config.compute
-          ? config.compute(zonedNow)
-          : d.toLocaleString(undefined, { dateStyle: 'full', calendar: config.calendar })
-      );
+      card.setValue(config.compute ? config.compute(d) : formatter.format(d));
     },
   };
 }

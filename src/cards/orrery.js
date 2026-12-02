@@ -1,5 +1,6 @@
 import './orrery.css';
 import { getSubSolarLongitude, getEarthEmoji } from './lib/earth.js';
+import { fullDate } from './lib/format.js';
 
 const meta = { id: 'solarSystem', title: 'Solar System', category: 'solar', wikipedia: 'https://en.wikipedia.org/wiki/Orrery', order: 10 };
 
@@ -18,8 +19,6 @@ const MOON_PERIOD = 29.5305;
 // Moon age (days) at the 1970-01-01 epoch; nearest new moon was 1970-01-07 20:45 UTC
 const START_LUNAR_AGE = 22.67;
 const MOON_ORBIT_RADIUS = 20;
-
-const DATE_FORMAT = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
 
 const MOON_PHASES = [
   { threshold: 1.84566, emoji: '\u{1F311}' },
@@ -103,7 +102,7 @@ function update({ daysSinceEpoch, zonedNow, utcNow, epochSeconds }) {
   if (epochSeconds === lastEpochSeconds) return;
   lastEpochSeconds = epochSeconds;
 
-  dateEl.textContent = zonedNow.toLocaleString(undefined, DATE_FORMAT);
+  dateEl.textContent = fullDate.format(zonedNow.toPlainDate());
 
   const chartSize = cachedChartSize || chart.offsetWidth;
   const baseDistance = chartSize / 5;

@@ -1,4 +1,5 @@
 import { simpleCard } from './lib/simpleCard.js';
+import { decimal } from './lib/format.js';
 
 const footnote = document.createDocumentFragment();
 const beatLabel = document.createElement('strong');
@@ -14,6 +15,12 @@ const meta = {
   footnote,
 };
 
+// Biel Mean Time is defined as a fixed UTC+1 with no daylight saving.
+const BMT = '+01:00';
+const MIDNIGHT = new Temporal.PlainTime();
+const SECONDS_PER_BEAT = 86.4;
+const twoDecimals = decimal(2);
+
 let card, progressEl;
 let lastBeatCentis = -1;
 
@@ -28,14 +35,14 @@ function create() {
   return card.article;
 }
 
-function update({ utcNow }) {
-  const bmtSeconds = (((utcNow.hour + 1) % 24) * 3600) + (utcNow.minute * 60) + utcNow.second + (utcNow.millisecond / 1000);
-  const beat = (bmtSeconds / 86.4) % 1000;
+function update({ now }) {
+  const sinceMidnight = now.toZonedDateTimeISO(BMT).toPlainTime().since(MIDNIGHT);
+  const beat = sinceMidnight.total('seconds') / SECONDS_PER_BEAT;
   const beatCentis = Math.floor(beat * 100);
   if (beatCentis === lastBeatCentis) return;
   lastBeatCentis = beatCentis;
 
-  card.setValue('@' + beat.toFixed(2) + ' .beats');
+  card.setValue(`@${twoDecimals.format(beat)} .beats`);
   progressEl.value = beat;
 }
 
