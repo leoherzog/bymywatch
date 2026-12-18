@@ -53,7 +53,7 @@ Note: the former `src/cards/earth.js` now lives at `src/cards/lib/earth.js`.
 
 ### Dependencies
 
-- **femto 3.0.0-beta.2** — semantic CSS framework, a fork of Pico CSS (CDN link in `index.html`)
+- **femto 3** — semantic CSS framework, a fork of Pico CSS (CDN link in `index.html`, on jsDelivr's floating `@3` tag)
 - **temporal-polyfill** — Temporal API polyfill. `main.js` loads the `/full/global` build, which covers the non-Gregorian calendars, only when the browser lacks `Temporal`. It must install before any card module loads, because cards build formatters at load and the polyfill also replaces `Intl.DateTimeFormat`.
 - **Vite** — dev server and bundler (dev dependency)
 - **Cloudflare Insights** — analytics beacon (CDN script in `index.html`)
